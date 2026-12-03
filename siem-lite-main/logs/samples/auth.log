@@ -1,0 +1,33 @@
+Dec 03 08:10:02 sentinel-linux sshd[10201]: Failed password for invalid user admin from 192.168.1.15 port 51001 ssh2
+Dec 03 08:10:14 sentinel-linux sshd[10202]: Failed password for invalid user admin from 192.168.1.15 port 51002 ssh2
+Dec 03 08:10:25 sentinel-linux sshd[10203]: Failed password for root from 192.168.1.15 port 51003 ssh2
+Dec 03 08:10:39 sentinel-linux sshd[10204]: Failed password for root from 192.168.1.15 port 51004 ssh2
+Dec 03 08:10:51 sentinel-linux sshd[10205]: Failed password for invalid user test from 192.168.1.15 port 51005 ssh2
+Dec 03 08:11:03 sentinel-linux sshd[10206]: Failed password for invalid user guest from 192.168.1.15 port 51006 ssh2
+Dec 03 08:11:16 sentinel-linux sshd[10207]: Failed password for invalid user ubuntu from 192.168.1.15 port 51007 ssh2
+Dec 03 08:11:28 sentinel-linux sshd[10208]: Failed password for root from 192.168.1.15 port 51008 ssh2
+Dec 03 08:11:40 sentinel-linux sshd[10209]: Failed password for invalid user oracle from 192.168.1.15 port 51009 ssh2
+Dec 03 08:11:52 sentinel-linux sshd[10210]: Failed password for invalid user postgres from 192.168.1.15 port 51010 ssh2
+Dec 03 08:12:04 sentinel-linux sshd[10211]: Failed password for root from 192.168.1.15 port 51011 ssh2
+Dec 03 08:12:18 sentinel-linux sshd[10212]: Failed password for invalid user deploy from 192.168.1.15 port 51012 ssh2
+Dec 03 08:12:31 sentinel-linux sshd[10213]: Failed password for invalid user git from 192.168.1.15 port 51013 ssh2
+Dec 03 08:12:45 sentinel-linux sshd[10214]: Failed password for root from 192.168.1.15 port 51014 ssh2
+Dec 03 08:12:59 sentinel-linux sshd[10215]: Failed password for invalid user backup from 192.168.1.15 port 51015 ssh2
+Dec 03 08:13:15 sentinel-linux sshd[10216]: Failed password for invalid user operator from 192.168.1.15 port 51016 ssh2
+Dec 03 08:13:30 sentinel-linux sshd[10217]: Failed password for root from 192.168.1.15 port 51017 ssh2
+Dec 03 09:12:05 sentinel-linux sshd[10310]: Accepted password for ubuntu from 192.168.1.50 port 52410 ssh2
+Dec 03 09:15:30 sentinel-linux sudo[10325]:   ubuntu : TTY=pts/0 ; PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/apt update
+Dec 03 09:30:00 sentinel-linux sshd[10401]: Failed password for root from 203.0.113.42 port 44101 ssh2
+Dec 03 09:30:18 sentinel-linux sshd[10402]: Failed password for root from 203.0.113.42 port 44102 ssh2
+Dec 03 09:30:35 sentinel-linux sshd[10403]: Failed password for invalid user admin from 203.0.113.42 port 44103 ssh2
+Dec 03 09:30:52 sentinel-linux sshd[10404]: Failed password for invalid user admin from 203.0.113.42 port 44104 ssh2
+Dec 03 09:31:10 sentinel-linux sshd[10405]: Failed password for invalid user user1 from 203.0.113.42 port 44105 ssh2
+Dec 03 09:31:29 sentinel-linux sshd[10406]: Failed password for root from 203.0.113.42 port 44106 ssh2
+Dec 03 09:31:48 sentinel-linux sshd[10407]: Failed password for invalid user support from 203.0.113.42 port 44107 ssh2
+Dec 03 09:32:05 sentinel-linux sshd[10408]: Failed password for root from 203.0.113.42 port 44108 ssh2
+Dec 03 10:00:00 sentinel-linux sudo[10510]:    admin : TTY=pts/1 ; PWD=/home/admin ; USER=root ; COMMAND=/bin/bash
+Dec 03 10:00:01 sentinel-linux sudo[10512]:    admin : TTY=pts/1 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/passwd root
+Dec 03 14:05:18 sentinel-linux sshd[10620]: Accepted password for ubuntu from 192.168.1.50 port 53112 ssh2
+Dec 03 14:10:02 sentinel-linux sudo[10634]:   ubuntu : TTY=pts/0 ; PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/systemctl status ssh
+Dec 03 23:47:00 sentinel-linux sshd[10890]: Accepted password for admin from 185.220.101.5 port 49152 ssh2
+Dec 03 23:47:10 sentinel-linux sudo[10902]:    admin : TTY=pts/2 ; PWD=/home/admin ; USER=root ; COMMAND=/bin/cat /etc/shadow

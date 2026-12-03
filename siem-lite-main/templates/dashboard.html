@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SIEM-Lite | Threat Detection Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:        #050a0e;
+      --surface:   #0a1520;
+      --border:    #0d2137;
+      --accent:    #00d4ff;
+      --green:     #00ff88;
+      --red:       #ff3366;
+      --orange:    #ff8c00;
+      --yellow:    #ffd700;
+      --text:      #c8d8e8;
+      --muted:     #4a6a8a;
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-ui:   'Rajdhani', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 15px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,212,255,0.015) 2px,
+        rgba(0,212,255,0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      border: 2px solid var(--accent);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 12px rgba(0,212,255,0.3);
+      animation: pulse-border 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 12px rgba(0,212,255,0.3); }
+      50%       { box-shadow: 0 0 24px rgba(0,212,255,0.6); }
+    }
+
+    .logo-text {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--accent);
+      letter-spacing: 2px;
+    }
+
+    .logo-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .status-dot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--green);
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .timestamp {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ── LAYOUT ── */
+    main {
+      padding: 28px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* ── STAT CARDS ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.total::before  { background: var(--accent); }
+    .stat-card.critical::before { background: var(--red); }
+    .stat-card.high::before   { background: var(--orange); }
+    .stat-card.medium::before { background: var(--yellow); }
+    .stat-card.low::before    { background: var(--green); }
+    .stat-card.auth::before   { background: var(--accent); }
+    .stat-card.fw::before     { background: var(--muted); }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-card.total .stat-value   { color: var(--accent); text-shadow: 0 0 20px rgba(0,212,255,0.5); }
+    .stat-card.critical .stat-value { color: var(--red); text-shadow: 0 0 20px rgba(255,51,102,0.5); }
+    .stat-card.high .stat-value    { color: var(--orange); }
+    .stat-card.medium .stat-value  { color: var(--yellow); }
+    .stat-card.low .stat-value     { color: var(--green); }
+    .stat-card.auth .stat-value    { color: var(--text); }
+    .stat-card.fw .stat-value      { color: var(--text); }
+
+    /* ── CHARTS ROW ── */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .card-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      display: inline-block;
+      width: 3px; height: 12px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 200px;
+    }
+
+    /* ── ALERTS TABLE ── */
+    .alerts-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .alerts-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    thead th {
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(13,33,55,0.8);
+      transition: background 0.15s;
+      animation: fadeIn 0.4s ease forwards;
+      opacity: 0;
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    tbody tr:hover { background: rgba(0,212,255,0.04); }
+
+    td { padding: 12px 16px; vertical-align: middle; }
+
+    /* Severity badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .badge.CRITICAL { background: rgba(255,51,102,0.15);  color: var(--red);    border: 1px solid rgba(255,51,102,0.4); }
+    .badge.HIGH     { background: rgba(255,140,0,0.15);   color: var(--orange); border: 1px solid rgba(255,140,0,0.4); }
+    .badge.MEDIUM   { background: rgba(255,215,0,0.12);   color: var(--yellow); border: 1px solid rgba(255,215,0,0.3); }
+    .badge.LOW      { background: rgba(0,255,136,0.1);    color: var(--green);  border: 1px solid rgba(0,255,136,0.3); }
+
+    .mitre-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      background: rgba(0,212,255,0.08);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 3px;
+      color: var(--accent);
+      font-size: 11px;
+    }
+
+    .ip-text { color: var(--text); }
+    .ts-text { color: var(--muted); font-size: 12px; }
+    .desc-text { color: var(--text); font-family: var(--font-ui); font-size: 13px; max-width: 380px; }
+
+    /* ── VT BUTTON ── */
+    .vt-btn {
+      background: transparent;
+      border: 1px solid var(--muted);
+      color: var(--muted);
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+    .vt-btn:hover { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 8px rgba(0,212,255,0.2); }
+    .vt-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── INSIGHTS & CONTROLS ── */
+    .insights-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .insight-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: rgba(0,0,0,0.2);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .insight-item:last-child { margin-bottom: 0; }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn, .action-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0,212,255,0.08);
+    }
+
+    .action-btn.tp:hover { border-color: var(--green); color: var(--green); }
+    .action-btn.fp:hover { border-color: var(--yellow); color: var(--yellow); }
+    .action-btn.blk:hover { border-color: var(--red); color: var(--red); }
+
+    .search-input {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      width: 210px;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    thead th.sortable { cursor: pointer; user-select: none; }
+    thead th.sortable:hover { color: var(--accent); }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-pill.OPEN { color: var(--accent); border-color: rgba(0,212,255,0.3); }
+    .status-pill.CONFIRMED { color: var(--green); border-color: rgba(0,255,136,0.3); }
+    .status-pill.ACKNOWLEDGED { color: var(--yellow); border-color: rgba(255,215,0,0.3); }
+    .status-pill.BLOCKED { color: var(--red); border-color: rgba(255,51,102,0.4); }
+    .status-pill.FALSE_POSITIVE { color: var(--muted); border-color: var(--border); text-decoration: line-through; }
+
+    .actions-cell { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7); z-index: 500;
+      align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--accent);
+      border-radius: 10px; padding: 28px; min-width: 440px;
+      box-shadow: 0 0 40px rgba(0,212,255,0.15);
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .modal-title {
+      font-family: var(--font-mono); font-size: 13px;
+      color: var(--accent); letter-spacing: 2px;
+      margin-bottom: 20px; display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    .modal-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; }
+    .modal-close:hover { color: var(--text); }
+    .vt-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 12px;
+    }
+    .vt-row:last-child { border-bottom: none; }
+    .vt-key { color: var(--muted); }
+    .vt-val { color: var(--text); }
+    .verdict-MALICIOUS  { color: var(--red) !important; font-weight: 700; }
+    .verdict-SUSPICIOUS { color: var(--orange) !important; }
+    .verdict-CLEAN      { color: var(--green) !important; }
+    .verdict-UNKNOWN, .verdict-PRIVATE, .verdict-ERROR { color: var(--muted) !important; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡️</div>
+    <div>
+      <div class="logo-text">SIEM-LITE</div>
+      <div class="logo-sub">Threat Detection · Enna · Pratham · Divyam</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="filter-btn" id="autoRefreshBtn" onclick="toggleAutoRefresh()">AUTO-REFRESH: OFF</button>
+    <button class="filter-btn" onclick="location.reload()">↻ REFRESH</button>
+    <div class="status-dot"><div class="dot"></div> SYSTEM ACTIVE</div>
+    <div class="timestamp" id="clock"></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- STAT CARDS -->
+  <div class="stats-grid">
+    <div class="stat-card total">
+      <div class="stat-label">Total Alerts</div>
+      <div class="stat-value">{{ data.stats.total_alerts }}</div>
+    </div>
+    <div class="stat-card critical">
+      <div class="stat-label">Critical</div>
+      <div class="stat-value">{{ data.stats.critical }}</div>
+    </div>
+    <div class="stat-card high">
+      <div class="stat-label">High</div>
+      <div class="stat-value">{{ data.stats.high }}</div>
+    </div>
+    <div class="stat-card medium">
+      <div class="stat-label">Medium</div>
+      <div class="stat-value">{{ data.stats.medium }}</div>
+    </div>
+    <div class="stat-card low">
+      <div class="stat-label">Low</div>
+      <div class="stat-value">{{ data.stats.low }}</div>
+    </div>
+    <div class="stat-card auth">
+      <div class="stat-label">Auth Events</div>
+      <div class="stat-value">{{ data.stats.auth_events }}</div>
+    </div>
+    <div class="stat-card fw">
+      <div class="stat-label">FW Events</div>
+      <div class="stat-value">{{ data.stats.firewall_events }}</div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="card-title">Alerts by Type</div>
+      <div class="chart-container">
+        <canvas id="chartType"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-title">Top Source IPs</div>
+      <div class="chart-container">
+        <canvas id="chartIP"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-title">MITRE ATT&CK Tactics</div>
+      <div class="chart-container">
+        <canvas id="chartTactic"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- CORRELATION & BASELINES -->
+  <div class="insights-row">
+    <div class="chart-card">
+      <div class="card-title">Multi-Stage Attack Chain Correlation</div>
+      {% if data.attack_chains %}
+        {% for chain in data.attack_chains %}
+        <div class="insight-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span class="badge {{ chain.severity }}">{{ chain.severity }} CHAIN</span>
+            <span class="ts-text">{{ chain.source_ip }} · {{ chain.first_seen }} → {{ chain.last_seen }}</span>
+          </div>
+          <div style="color:var(--text)">{{ chain.narrative }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--muted);font-family:var(--font-mono);font-size:12px">No multi-stage attack chains detected in current window.</div>
+      {% endif %}
+    </div>
+    <div class="chart-card">
+      <div class="card-title">User Behavioral Baselines (SQLite)</div>
+      {% if data.baselines %}
+        {% for b in data.baselines %}
+        <div class="insight-item" style="font-family:var(--font-mono);font-size:12px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="color:var(--accent)">👤 {{ b.username }}</span>
+            <span style="color:var(--muted)">{{ b.login_count }} login(s)</span>
+          </div>
+          <div style="color:var(--muted)">Known IPs: <span style="color:var(--text)">{{ b.known_ips | join(', ') }}</span></div>
+          <div style="color:var(--muted)">Login Hours (UTC): <span style="color:var(--text)">{{ b.typical_hours | join(', ') }}</span></div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--muted);font-family:var(--font-mono);font-size:12px">No user login baseline data recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ALERTS TABLE -->
+  <div class="alerts-section">
+    <div class="alerts-header">
+      <div class="card-title" style="margin:0">Alert Feed (<span id="visibleCount">{{ data.alerts|length }}</span> / {{ data.alerts|length }})</div>
+      <div class="controls-bar">
+        <button class="filter-btn active" onclick="setSeverityFilter('ALL', this)">ALL</button>
+        <button class="filter-btn" onclick="setSeverityFilter('CRITICAL', this)">CRITICAL</button>
+        <button class="filter-btn" onclick="setSeverityFilter('HIGH', this)">HIGH</button>
+        <button class="filter-btn" onclick="setSeverityFilter('MEDIUM', this)">MEDIUM</button>
+        <input type="text" class="search-input" id="alertSearch" placeholder="Search IP, type, MITRE..." oninput="applyFilters()"/>
+      </div>
+    </div>
+    <table id="alertsTable">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortTable(0, 'severity')">Severity ⇅</th>
+          <th class="sortable" onclick="sortTable(1, 'text')">Timestamp ⇅</th>
+          <th class="sortable" onclick="sortTable(2, 'text')">Type ⇅</th>
+          <th class="sortable" onclick="sortTable(3, 'text')">Source IP ⇅</th>
+          <th class="sortable" onclick="sortTable(4, 'num')">Risk ⇅</th>
+          <th>Description</th>
+          <th class="sortable" onclick="sortTable(6, 'text')">MITRE ⇅</th>
+          <th class="sortable" onclick="sortTable(7, 'text')">Status ⇅</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in data.alerts %}
+        <tr style="animation-delay: {{ loop.index0 * 0.06 }}s" data-severity="{{ alert.severity }}" data-alert-id="{{ alert.id }}">
+          <td><span class="badge {{ alert.severity }}">{{ alert.severity }}</span></td>
+          <td class="ts-text">{{ alert.timestamp }}</td>
+          <td style="color:var(--accent);font-size:12px">{{ alert.alert_type }}</td>
+          <td class="ip-text">{{ alert.source_ip }}</td>
+          <td class="risk-cell" style="color:var(--text)">{{ alert.risk_score }}/100</td>
+          <td class="desc-text">{{ alert.description }}</td>
+          <td><span class="mitre-tag">{{ alert.mitre_id }}</span></td>
+          <td><span class="status-pill {{ alert.response_status }}" id="status-{{ alert.id }}">{{ alert.response_status }}</span></td>
+          <td>
+            <div class="actions-cell">
+              <button class="action-btn tp" title="Mark True Positive" onclick="sendFeedback({{ alert.id }}, 'TRUE_POSITIVE', this)">TP</button>
+              <button class="action-btn fp" title="Mark False Positive" onclick="sendFeedback({{ alert.id }}, 'FALSE_POSITIVE', this)">FP</button>
+              <button class="action-btn blk" title="Block Source" onclick="sendResponse({{ alert.id }}, 'BLOCKED')">BLK</button>
+              {% if alert.source_ip != 'local' and not alert.source_ip.startswith('10.') and not alert.source_ip.startswith('192.168.') %}
+              <button class="vt-btn" onclick="enrichIP(this.dataset.ip, this)" data-ip="{{ alert.source_ip }}">🔍 VT</button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+</footer>
+
+<!-- VT MODAL -->
+<div class="modal-overlay" id="vtModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span>🔍 VIRUSTOTAL IP REPORT</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="vtContent">
+      <div style="text-align:center;padding:20px;font-family:var(--font-mono);color:var(--muted)">
+        Querying VirusTotal...
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Clock
+  function updateClock() {
+    document.getElementById('clock').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Chart defaults
+  Chart.defaults.color = '#4a6a8a';
+  Chart.defaults.borderColor = '#0d2137';
+  Chart.defaults.font.family = "'Share Tech Mono', monospace";
+  Chart.defaults.font.size = 11;
+
+  const COLORS = ['#ff3366','#ff8c00','#ffd700','#00d4ff','#00ff88','#a855f7','#ec4899'];
+
+  // Chart: by type
+  new Chart(document.getElementById('chartType'), {
+    type: 'doughnut',
+    data: {
+      labels: {{ data.charts.by_type.keys() | list | tojson }},
+      datasets: [{
+        data: {{ data.charts.by_type.values() | list | tojson }},
+        backgroundColor: COLORS.map(c => c + '33'),
+        borderColor: COLORS,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { padding: 12, boxWidth: 12 } } }
+    }
+  });
+
+  // Chart: by IP
+  new Chart(document.getElementById('chartIP'), {
+    type: 'bar',
+    data: {
+      labels: {{ data.charts.by_ip.keys() | list | tojson }},
+      datasets: [{
+        label: 'Alerts',
+        data: {{ data.charts.by_ip.values() | list | tojson }},
+        backgroundColor: 'rgba(0,212,255,0.15)',
+        borderColor: '#00d4ff',
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: '#0d2137' }, ticks: { stepSize: 1 } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // Chart: by tactic
+  new Chart(document.getElementById('chartTactic'), {
+    type: 'bar',
+    data: {
+      labels: {{ data.charts.by_tactic.keys() | list | tojson }},
+      datasets: [{
+        label: 'Alerts',
+        data: {{ data.charts.by_tactic.values() | list | tojson }},
+        backgroundColor: 'rgba(255,51,102,0.15)',
+        borderColor: '#ff3366',
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#0d2137' }, ticks: { stepSize: 1 } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  // ── VT ENRICHMENT ──────────────────────────────────────────
+  async function enrichIP(ip, btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ ...';
+    document.getElementById('vtModal').classList.add('active');
+    document.getElementById('vtContent').innerHTML = '<div style="text-align:center;padding:20px;font-family:var(--font-mono);color:var(--muted)">Querying VirusTotal for ' + ip + '...</div>';
+
+    try {
+      const res = await fetch('/api/enrich/' + ip);
+      const d = await res.json();
+
+      if (d.error && d.verdict !== 'PRIVATE') {
+        document.getElementById('vtContent').innerHTML = '<div style="color:var(--red);font-family:var(--font-mono);font-size:12px">Error: ' + d.error + '</div>';
+        btn.textContent = '❌ ERROR';
+        return;
+      }
+
+      const rows = [
+        ['IP Address',   d.ip],
+        ['Verdict',      d.verdict_label || d.verdict],
+        ['Country',      d.country],
+        ['ASN',          d.asn],
+        ['Owner',        d.as_owner],
+        ['Reputation',   d.reputation],
+        ['Malicious',    d.malicious + ' engines'],
+        ['Suspicious',   d.suspicious + ' engines'],
+        ['Clean',        d.harmless + ' engines'],
+      ];
+
+      let html = '';
+      rows.forEach(([k, v]) => {
+        const cls = k === 'Verdict' ? 'vt-val verdict-' + d.verdict : 'vt-val';
+        html += '<div class="vt-row"><span class="vt-key">' + k + '</span><span class="' + cls + '">' + v + '</span></div>';
+      });
+
+      if (d.error) {
+        html += '<div class="vt-row"><span class="vt-key">Note</span><span class="vt-val" style="color:var(--muted)">' + d.error + '</span></div>';
+      }
+
+      document.getElementById('vtContent').innerHTML = html;
+
+      // Update button with verdict color
+      const colors = { MALICIOUS: '#ff3366', SUSPICIOUS: '#ff8c00', CLEAN: '#00ff88', PRIVATE: '#4a6a8a' };
+      btn.textContent = d.verdict;
+      btn.style.borderColor = colors[d.verdict] || '#4a6a8a';
+      btn.style.color = colors[d.verdict] || '#4a6a8a';
+
+    } catch(e) {
+      document.getElementById('vtContent').innerHTML = '<div style="color:var(--red);font-family:var(--font-mono)">Connection error</div>';
+      btn.textContent = '❌ ERR';
+    }
+  }
+
+  function closeModal() {
+    document.getElementById('vtModal').classList.remove('active');
+  }
+
+  document.getElementById('vtModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // ── FILTERING & SORTING ───────────────────────────────────
+  let activeSeverity = 'ALL';
+  let sortDirection = {};
+
+  function setSeverityFilter(sev, btn) {
+    activeSeverity = sev;
+    document.querySelectorAll('.controls-bar .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const query = (document.getElementById('alertSearch').value || '').toLowerCase();
+    const rows = document.querySelectorAll('#alertsTable tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+      const sevMatch = activeSeverity === 'ALL' || row.dataset.severity === activeSeverity;
+      const textMatch = !query || row.textContent.toLowerCase().includes(query);
+      const show = sevMatch && textMatch;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    document.getElementById('visibleCount').textContent = visible;
+  }
+
+  function sortTable(colIdx, kind) {
+    const tbody = document.querySelector('#alertsTable tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    const asc = !sortDirection[colIdx];
+    sortDirection[colIdx] = asc;
+    const sevRank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+
+    rows.sort((a, b) => {
+      const av = a.children[colIdx].textContent.trim();
+      const bv = b.children[colIdx].textContent.trim();
+      let cmp = 0;
+      if (kind === 'severity') {
+        cmp = (sevRank[av] || 0) - (sevRank[bv] || 0);
+      } else if (kind === 'num') {
+        cmp = (parseInt(av, 10) || 0) - (parseInt(bv, 10) || 0);
+      } else {
+        cmp = av.localeCompare(bv);
+      }
+      return asc ? cmp : -cmp;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+  }
+
+  // ── ANALYST FEEDBACK & RESPONSE ───────────────────────────
+  async function sendFeedback(alertId, verdict) {
+    const res = await fetch('/api/alerts/' + alertId + '/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verdict })
+    });
+    if (!res.ok) return;
+    const updated = await res.json();
+    updateAlertRow(alertId, updated);
+  }
+
+  async function sendResponse(alertId, status) {
+    const res = await fetch('/api/alerts/' + alertId + '/respond', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    if (!res.ok) return;
+    const updated = await res.json();
+    updateAlertRow(alertId, updated);
+  }
+
+  function updateAlertRow(alertId, updated) {
+    const row = document.querySelector('tr[data-alert-id="' + alertId + '"]');
+    if (!row) return;
+    row.querySelector('.risk-cell').textContent = updated.risk_score + '/100';
+    const pill = document.getElementById('status-' + alertId);
+    pill.textContent = updated.response_status;
+    pill.className = 'status-pill ' + updated.response_status;
+  }
+
+  // ── AUTO-REFRESH ──────────────────────────────────────────
+  let refreshTimer = null;
+  function toggleAutoRefresh() {
+    const btn = document.getElementById('autoRefreshBtn');
+    if (refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+      btn.textContent = 'AUTO-REFRESH: OFF';
+      btn.classList.remove('active');
+    } else {
+      refreshTimer = setInterval(() => location.reload(), 15000);
+      btn.textContent = 'AUTO-REFRESH: 15s';
+      btn.classList.add('active');
+    }
+  }
+
+</script>
+</body>
+</html>
